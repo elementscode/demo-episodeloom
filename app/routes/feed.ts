@@ -1,4 +1,4 @@
-import { Request, Response, sql } from "@elements/app";
+import { Request, Response, db } from "@elements/app";
 import {
   Episode,
   Show,
@@ -111,7 +111,7 @@ export function renderFeed(origin: string, show: Show, episodes: Episode[], owne
 export default function serveFeed(req: Request, res: Response) {
   let show = findShowBySlug(String(req.params.slug));
   let episodes = listPublishedEpisodes(show.id);
-  let owner = sql<{ email: string }>(`select email from users where id = ${show.userId}`).firstOrThrow();
+  let owner = db.query<{ email: string }>`select email from users where id = ${show.userId}`.firstOrThrow();
 
   res.setHeader("Content-Type", "application/rss+xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300");

@@ -1,4 +1,4 @@
-import { Request, Response, redirect, session, sql } from "@elements/app";
+import { Request, Response, redirect, session, db } from "@elements/app";
 import { listAllEpisodes, listShowsForUser } from "#app/shared/services/podcasts";
 import { downloadDays } from "#app/shared/services/downloads";
 import html from "./template";
@@ -11,7 +11,7 @@ export default function route(req: Request, res: Response) {
 
   let userId = session.getOrThrow("userId");
   let shows = listShowsForUser(userId);
-  let today = sql<{ today: string }>(`select to_char(current_date, 'YYYY-MM-DD') as today`).firstOrThrow().today;
+  let today = db.query<{ today: string }>`select to_char(current_date, 'YYYY-MM-DD') as today`.firstOrThrow().today;
 
   return new html({
     shows,

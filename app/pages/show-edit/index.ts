@@ -1,4 +1,4 @@
-import { Request, Response, NotFoundError, redirect, session, sql } from "@elements/app";
+import { Request, Response, NotFoundError, redirect, session, db } from "@elements/app";
 import { Show, findShowById } from "#app/shared/services/podcasts";
 import html from "./template";
 
@@ -18,7 +18,7 @@ export default function route(req: Request, res: Response) {
     }
   }
 
-  let me = sql<{ name: string }>(`select name from users where id = ${session.getOrThrow("userId")}`).firstOrThrow();
+  let me = db.query<{ name: string }>`select name from users where id = ${session.getOrThrow("userId")}`.firstOrThrow();
 
   return new html({ show, defaultAuthor: me.name });
 }

@@ -1,4 +1,4 @@
-import { sql, NotFoundError } from "@elements/app";
+import { sql, NotFoundError, db } from "@elements/app";
 
 export interface Show {
   id: string;
@@ -52,14 +52,14 @@ export const CATEGORIES = [
   "TV & Film", "TV & Film > Film Reviews",
 ];
 
-const SHOW_COLUMNS = sql.raw(`
+const SHOW_COLUMNS = sql`
   s.id, s.userId, s.slug, s.title, s.description, s.author, s.category,
   s.language, s.explicit, s.coverFileId, f.hash as coverHash,
-  s.applePodcastsUrl, s.spotifyUrl, s.updatedAt`);
+  s.applePodcastsUrl, s.spotifyUrl, s.updatedAt`;
 
-const EPISODE_COLUMNS = sql.raw(`
+const EPISODE_COLUMNS = sql`
   e.id, e.showId, e.number, e.title, e.notes, e.audioFileId,
-  a.size as audioSize, a.contentType as audioType, e.durationSeconds, e.publishAt`);
+  a.size as audioSize, a.contentType as audioType, e.durationSeconds, e.publishAt`;
 
 export function coverUrl(show: { coverFileId: string | null; coverHash: string | null }): string {
   if (!show.coverFileId || !show.coverHash) {
@@ -139,22 +139,22 @@ export function isPublished(episode: { publishAt: Date }, now: Date = new Date()
 }
 
 export function listPublicShows(): Show[] {
-  return sql<Show>(`
+  return db.query<Show>`
     select ${SHOW_COLUMNS}
       from shows s
       left join files f on f.id = s.coverFileId
      where exists (select 1 from episodes e where e.showId = s.id and e.publishAt <= now())
      order by s.title
-  `).all();
+  `.all();
 }
 
 export function findShowBySlug(slug: string): Show {
-  let show = sql<Show>(`
+  let show = db.query<Show>`
     select ${SHOW_COLUMNS}
       from shows s
       left join files f on f.id = s.coverFileId
      where s.slug = ${slug}
-  `).first();
+  `.first();
 
   if (!show) {
     throw new NotFoundError(`no show at ${slug}`);
@@ -164,12 +164,12 @@ export function findShowBySlug(slug: string): Show {
 }
 
 export function findShowById(id: string): Show {
-  let show = sql<Show>(`
+  let show = db.query<Show>`
     select ${SHOW_COLUMNS}
       from shows s
       left join files f on f.id = s.coverFileId
      where s.id = ${id}
-  `).first();
+  `.first();
 
   if (!show) {
     throw new NotFoundError("show not found");
@@ -179,42 +179,42 @@ export function findShowById(id: string): Show {
 }
 
 export function listShowsForUser(userId: string): Show[] {
-  return sql<Show>(`
+  return db.query<Show>`
     select ${SHOW_COLUMNS}
       from shows s
       left join files f on f.id = s.coverFileId
      where s.userId = ${userId}
      order by s.createdAt
-  `).all();
+  `.all();
 }
 
 export function listPublishedEpisodes(showId: string): Episode[] {
-  return sql<Episode>(`
+  return db.query<Episode>`
     select ${EPISODE_COLUMNS}
       from episodes e
       join files a on a.id = e.audioFileId
      where e.showId = ${showId} and e.publishAt <= now()
      order by e.publishAt desc, e.number desc
-  `).all();
+  `.all();
 }
 
 export function listAllEpisodes(showId: string): Episode[] {
-  return sql<Episode>(`
+  return db.query<Episode>`
     select ${EPISODE_COLUMNS}
       from episodes e
       join files a on a.id = e.audioFileId
      where e.showId = ${showId}
      order by e.publishAt desc, e.number desc
-  `).all();
+  `.all();
 }
 
 export function findPublishedEpisode(showId: string, number: number): Episode {
-  let episode = sql<Episode>(`
+  let episode = db.query<Episode>`
     select ${EPISODE_COLUMNS}
       from episodes e
       join files a on a.id = e.audioFileId
      where e.showId = ${showId} and e.number = ${number} and e.publishAt <= now()
-  `).first();
+  `.first();
 
   if (!episode) {
     throw new NotFoundError("episode not found");
@@ -224,12 +224,12 @@ export function findPublishedEpisode(showId: string, number: number): Episode {
 }
 
 export function findEpisodeById(id: string): Episode {
-  let episode = sql<Episode>(`
+  let episode = db.query<Episode>`
     select ${EPISODE_COLUMNS}
       from episodes e
       join files a on a.id = e.audioFileId
      where e.id = ${id}
-  `).first();
+  `.first();
 
   if (!episode) {
     throw new NotFoundError("episode not found");

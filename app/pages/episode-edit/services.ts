@@ -1,4 +1,4 @@
-import { File, ForbiddenError, ValidationError, session, sql, tx } from "@elements/app";
+import { File, ForbiddenError, ValidationError, session, db } from "@elements/app";
 
 export interface EpisodeForm {
   title: string;
@@ -41,7 +41,7 @@ export function validateEpisode(form: EpisodeForm, creating: boolean): Record<st
 }
 
 function ownerOf(showId: string): boolean {
-  return !sql(`select 1 from shows where id = ${showId} and userId = ${session.getOrThrow("userId")}`).empty();
+  return !db.query`select 1 from shows where id = ${showId} and userId = ${session.getOrThrow("userId")}`.empty();
 }
 
 /**
@@ -54,7 +54,7 @@ export function saveEpisode(showId: string, episodeId: string, form: EpisodeForm
   session.isLoggedInOrThrow();
 
   if (episodeId) {
-    showId = sql<{ showId: string }>(`select showId from episodes where id = ${episodeId}`).firstOrThrow("episode not found").showId;
+    showId = db.query<{ showId: string }>`select showId from episodes where id = ${episodeId}`.firstOrThrow("episode not found").showId;
   }
 
   if (!ownerOf(showId)) {
@@ -63,10 +63,10 @@ export function saveEpisode(showId: string, episodeId: string, form: EpisodeForm
 
   let errors = validateEpisode(form, !episodeId);
 
-  let clash = !sql(`
+  let clash = !db.query`
     select 1 from episodes
      where showId = ${showId} and number = ${form.number} and id is distinct from ${episodeId || null}::uuid
-  `).empty();
+  `.empty();
 
   if (clash) {
     errors.number = [`Episode ${form.number} already exists on this show.`];
@@ -76,32 +76,32 @@ export function saveEpisode(showId: string, episodeId: string, form: EpisodeForm
     throw new ValidationError(errors);
   }
 
-  return tx(() => {
+  return db.tx(() => {
     let audioId: string | null = null;
 
     if (form.audio) {
       let type = form.audio.contentType === "audio/mp3" ? "audio/mpeg" : form.audio.contentType;
 
-      audioId = sql<{ id: string }>(`
+      audioId = db.query<{ id: string }>`
         insert into files (name, contentType, size, data)
              values (${form.audio.name}, ${type}, ${form.audio.size}, ${form.audio.data})
         returning id
-      `).firstOrThrow().id;
+      `.firstOrThrow().id;
     }
 
     let duration = Math.max(0, Math.round(form.durationSeconds || 0));
 
     if (!episodeId) {
-      return sql<{ id: string }>(`
+      return db.query<{ id: string }>`
         insert into episodes (showId, number, title, notes, audioFileId, durationSeconds, publishAt)
              values (${showId}, ${form.number}, ${form.title.trim()}, ${form.notes}, ${audioId}, ${duration}, ${form.publishAt})
         returning id
-      `).firstOrThrow().id;
+      `.firstOrThrow().id;
     }
 
-    let old = sql<{ audioFileId: string }>(`select audioFileId from episodes where id = ${episodeId}`).firstOrThrow();
+    let old = db.query<{ audioFileId: string }>`select audioFileId from episodes where id = ${episodeId}`.firstOrThrow();
 
-    sql(`
+    db.query`
       update episodes
          set number = ${form.number},
              title = ${form.title.trim()},
@@ -110,10 +110,10 @@ export function saveEpisode(showId: string, episodeId: string, form: EpisodeForm
              durationSeconds = case when ${audioId}::uuid is null then durationSeconds else ${duration} end,
              publishAt = ${form.publishAt}
        where id = ${episodeId}
-    `);
+    `;
 
     if (audioId) {
-      sql(`delete from files where id = ${old.audioFileId}`);
+      db.query`delete from files where id = ${old.audioFileId}`;
     }
 
     return episodeId;
@@ -124,14 +124,14 @@ export function saveEpisode(showId: string, episodeId: string, form: EpisodeForm
 export function deleteEpisode(episodeId: string) {
   session.isLoggedInOrThrow();
 
-  let episode = sql<{ showId: string }>(`select showId from episodes where id = ${episodeId}`).firstOrThrow("episode not found");
+  let episode = db.query<{ showId: string }>`select showId from episodes where id = ${episodeId}`.firstOrThrow("episode not found");
 
   if (!ownerOf(episode.showId)) {
     throw new ForbiddenError("that show is not yours");
   }
 
-  tx(() => {
-    let gone = sql<{ audioFileId: string }>(`delete from episodes where id = ${episodeId} returning audioFileId`).firstOrThrow();
-    sql(`delete from files where id = ${gone.audioFileId}`);
+  db.tx(() => {
+    let gone = db.query<{ audioFileId: string }>`delete from episodes where id = ${episodeId} returning audioFileId`.firstOrThrow();
+    db.query`delete from files where id = ${gone.audioFileId}`;
   });
 }

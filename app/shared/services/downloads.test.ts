@@ -1,4 +1,4 @@
-import { test, equal, session, sql } from "@elements/app";
+import { test, equal, session, db } from "@elements/app";
 import { downloadDays, isCountable, recordDownload } from "./downloads";
 import { makeEpisode, makeShow, makeUser } from "./fixtures";
 
@@ -28,10 +28,10 @@ test("recordDownload", () => {
   let episode = makeEpisode(show, 1);
 
   function today(): number {
-    return sql<{ count: number }>(`
+    return db.query<{ count: number }>`
       select coalesce(sum(count), 0)::int as count from downloadDays
        where episodeId = ${episode} and day = current_date
-    `).firstOrThrow().count;
+    `.firstOrThrow().count;
   }
 
   test("counts a visitor once a day", () => {

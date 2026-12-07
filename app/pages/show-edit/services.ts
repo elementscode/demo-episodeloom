@@ -1,4 +1,4 @@
-import { File, ForbiddenError, ValidationError, session, sql, tx } from "@elements/app";
+import { File, ForbiddenError, ValidationError, session, db } from "@elements/app";
 import { CATEGORIES } from "#app/shared/services/podcasts";
 import { imageSize } from "#app/shared/services/images";
 
@@ -33,7 +33,7 @@ function uniqueSlug(title: string): string {
   let base = slugify(title);
   let slug = base;
 
-  for (let n = 2; !sql(`select 1 from shows where slug = ${slug}`).empty(); n++) {
+  for (let n = 2; !db.query`select 1 from shows where slug = ${slug}`.empty(); n++) {
     slug = `${base}-${n}`;
   }
 
@@ -86,7 +86,7 @@ export function validateShow(form: ShowForm, creating: boolean): Record<string, 
 }
 
 function ownShowOrThrow(showId: string) {
-  let owned = !sql(`select 1 from shows where id = ${showId} and userId = ${session.getOrThrow("userId")}`).empty();
+  let owned = !db.query`select 1 from shows where id = ${showId} and userId = ${session.getOrThrow("userId")}`.empty();
 
   if (!owned) {
     throw new ForbiddenError("that show is not yours");
@@ -109,31 +109,31 @@ export function saveShow(showId: string, form: ShowForm): string {
     ownShowOrThrow(showId);
   }
 
-  return tx(() => {
+  return db.tx(() => {
     let coverId: string | null = null;
 
     if (form.cover) {
-      coverId = sql<{ id: string }>(`
+      coverId = db.query<{ id: string }>`
         insert into files (name, contentType, size, data)
              values (${form.cover.name}, ${form.cover.contentType}, ${form.cover.size}, ${form.cover.data})
         returning id
-      `).firstOrThrow().id;
+      `.firstOrThrow().id;
     }
 
     if (!showId) {
-      return sql<{ id: string }>(`
+      return db.query<{ id: string }>`
         insert into shows (userId, slug, title, description, author, category, language, explicit,
                            coverFileId, applePodcastsUrl, spotifyUrl)
              values (${session.getOrThrow("userId")}, ${uniqueSlug(form.title)}, ${form.title.trim()},
                      ${form.description.trim()}, ${form.author.trim()}, ${form.category}, ${form.language || "en"},
                      ${form.explicit}, ${coverId}, ${form.applePodcastsUrl.trim()}, ${form.spotifyUrl.trim()})
         returning id
-      `).firstOrThrow().id;
+      `.firstOrThrow().id;
     }
 
-    let old = sql<{ coverFileId: string | null }>(`select coverFileId from shows where id = ${showId}`).firstOrThrow();
+    let old = db.query<{ coverFileId: string | null }>`select coverFileId from shows where id = ${showId}`.firstOrThrow();
 
-    sql(`
+    db.query`
       update shows
          set title = ${form.title.trim()},
              description = ${form.description.trim()},
@@ -145,10 +145,10 @@ export function saveShow(showId: string, form: ShowForm): string {
              applePodcastsUrl = ${form.applePodcastsUrl.trim()},
              spotifyUrl = ${form.spotifyUrl.trim()}
        where id = ${showId}
-    `);
+    `;
 
     if (coverId && old.coverFileId) {
-      sql(`delete from files where id = ${old.coverFileId}`);
+      db.query`delete from files where id = ${old.coverFileId}`;
     }
 
     return showId;

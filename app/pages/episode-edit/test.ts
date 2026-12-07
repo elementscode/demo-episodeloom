@@ -1,4 +1,4 @@
-import { test, assert, equal, session, sql, ForbiddenError, ValidationError } from "@elements/app";
+import { test, assert, equal, session, ForbiddenError, ValidationError, db } from "@elements/app";
 import { listPublishedEpisodes } from "#app/shared/services/podcasts";
 import { makeEpisode, makeShow, makeUser } from "#app/shared/services/fixtures";
 import { EpisodeForm, deleteEpisode, saveEpisode } from "./services";
@@ -75,11 +75,11 @@ test("episode editor", () => {
 
   test("deleting removes the episode and its audio", () => {
     session.login({ userId: owner.id, userName: owner.name });
-    let audio = sql<{ audioFileId: string }>(`select audioFileId from episodes where id = ${first}`).firstOrThrow().audioFileId;
+    let audio = db.query<{ audioFileId: string }>`select audioFileId from episodes where id = ${first}`.firstOrThrow().audioFileId;
 
     deleteEpisode(first);
 
-    equal(sql(`select 1 from episodes where id = ${first}`).empty(), true);
-    equal(sql(`select 1 from files where id = ${audio}`).empty(), true);
+    equal(db.query`select 1 from episodes where id = ${first}`.empty(), true);
+    equal(db.query`select 1 from files where id = ${audio}`.empty(), true);
   });
 });

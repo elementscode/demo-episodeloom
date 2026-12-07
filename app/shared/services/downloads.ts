@@ -1,4 +1,4 @@
-import { LiveTable, ForbiddenError, sql, tx } from "@elements/app";
+import { LiveTable, ForbiddenError, sql, db } from "@elements/app";
 
 /** Downloads for one episode on one day. `day` is YYYY-MM-DD, the server's date. */
 export interface DownloadDay {
@@ -15,12 +15,12 @@ export const WINDOW_DAYS = 30;
 // The audio route writes counts with plain sql, and a trigger on downloadDays
 // notifies the table's channel, so each count reaches the owner's dashboard.
 export let downloadDays: LiveTable<DownloadDay> = new LiveTable<DownloadDay>({
-  select: ({ userId }) => sql<DownloadDay>(`
+  select: ({ userId }) => sql`
     select id, userId, showId, episodeId, to_char(day, 'YYYY-MM-DD') as day, count
       from downloadDays
      where userId = ${userId}
        and day > current_date - ${WINDOW_DAYS}::integer
-  `),
+  `,
 
   insert: () => {
     throw new ForbiddenError();
@@ -41,26 +41,26 @@ export let downloadDays: LiveTable<DownloadDay> = new LiveTable<DownloadDay>({
  * Returns whether this request was a new download.
  */
 export function recordDownload(episodeId: string, visitor: string): boolean {
-  return tx(() => {
-    let hit = sql<{ id: string }>(`
+  return db.tx(() => {
+    let hit = db.query<{ id: string }>`
       insert into downloadHits (episodeId, day, visitor)
            values (${episodeId}, current_date, encode(sha256(convert_to(${visitor}, 'UTF8')), 'hex'))
       on conflict do nothing
       returning id
-    `).first();
+    `.first();
 
     if (!hit) {
       return false;
     }
 
-    sql(`
+    db.query`
       insert into downloadDays (userId, showId, episodeId, day, count)
            select s.userId, s.id, e.id, current_date, 1
              from episodes e
              join shows s on s.id = e.showId
             where e.id = ${episodeId}
       on conflict (episodeId, day) do update set count = downloadDays.count + 1
-    `);
+    `;
 
     return true;
   });

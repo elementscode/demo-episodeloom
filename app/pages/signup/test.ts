@@ -1,4 +1,4 @@
-import { test, assert, equal, session, sql, AuthError } from "@elements/app";
+import { test, assert, equal, session, AuthError, db } from "@elements/app";
 import { signup } from "#app/shared/services/auth";
 
 test("signup", () => {
@@ -6,7 +6,7 @@ test("signup", () => {
     signup({ name: "New Host", email: " New@Example.com ", password: "longenough" });
 
     equal(session.get("userName"), "New Host");
-    equal(sql<{ email: string }>(`select email from users where email = 'new@example.com'`).firstOrThrow().email, "new@example.com");
+    equal(db.query<{ email: string }>`select email from users where email = 'new@example.com'`.firstOrThrow().email, "new@example.com");
   });
 
   test("refuses a short password", () => {

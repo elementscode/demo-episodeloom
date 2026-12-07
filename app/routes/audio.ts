@@ -1,4 +1,4 @@
-import { Request, Response, NotFoundError, session, sql } from "@elements/app";
+import { Request, Response, NotFoundError, session, db } from "@elements/app";
 import { isCountable, recordDownload } from "#app/shared/services/downloads";
 
 interface AudioMeta {
@@ -58,13 +58,13 @@ export default function serveAudio(req: Request, res: Response) {
     throw new NotFoundError("episode not found");
   }
 
-  let meta = sql<AudioMeta>(`
+  let meta = db.query<AudioMeta>`
     select f.id as fileId, f.contentType, f.size, e.publishAt <= now() as published, s.userId as ownerId
       from episodes e
       join files f on f.id = e.audioFileId
       join shows s on s.id = e.showId
      where e.id = ${episodeId}
-  `).first();
+  `.first();
 
   let isOwner = !!meta && session.get("userId") === meta.ownerId;
 
@@ -105,11 +105,11 @@ export default function serveAudio(req: Request, res: Response) {
     return;
   }
 
-  let chunk = sql<{ data: Buffer }>(`
+  let chunk = db.query<{ data: Buffer }>`
     select substring(data from ${start + 1} for ${end - start + 1}) as data
       from files
      where id = ${meta.fileId}
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   res.end(chunk.data);
 }

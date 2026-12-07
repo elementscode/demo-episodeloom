@@ -1,4 +1,4 @@
-import { test, assert, equal, session, sql, ForbiddenError, ValidationError } from "@elements/app";
+import { test, assert, equal, session, ForbiddenError, ValidationError, db } from "@elements/app";
 import { makeShow, makeUser } from "#app/shared/services/fixtures";
 import { ShowForm, saveShow, slugify, validateShow } from "./services";
 
@@ -35,7 +35,7 @@ test("show editor", () => {
     session.login({ userId: owner.id, userName: owner.name });
     saveShow(showId, form());
 
-    let row = sql<{ title: string; category: string; coverFileId: string | null }>(`select title, category, coverFileId from shows where id = ${showId}`).firstOrThrow();
+    let row = db.query<{ title: string; category: string; coverFileId: string | null }>`select title, category, coverFileId from shows where id = ${showId}`.firstOrThrow();
     equal(row.title, "Renamed");
     equal(row.category, "Technology");
     assert(row.coverFileId !== null, "the cover stays when none is uploaded");

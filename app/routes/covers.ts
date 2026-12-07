@@ -1,4 +1,4 @@
-import { Request, Response, NotFoundError, sql } from "@elements/app";
+import { Request, Response, NotFoundError, db } from "@elements/app";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
@@ -13,9 +13,9 @@ export default function serveCover(req: Request, res: Response) {
     throw new NotFoundError("cover not found");
   }
 
-  let file = sql<{ contentType: string; hash: string; data: Buffer }>(`
+  let file = db.query<{ contentType: string; hash: string; data: Buffer }>`
     select contentType, hash, data from files where id = ${id}
-  `).first();
+  `.first();
 
   if (!file || !file.hash.startsWith(hash) || hash.length < 16 || !IMAGE_TYPES.has(file.contentType)) {
     throw new NotFoundError("cover not found");
