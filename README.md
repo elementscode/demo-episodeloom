@@ -1,12 +1,10 @@
 ![Podcast hosting with an RSS feed, built by Claude Code on Elements: the public page for The Slow Kitchen, with its cover art, subscribe links, RSS feed url and the episode list.](https://elements.dev/demos/01a0f402-15b7-7df5-9113-ec79d4c3f787/poster?v=173588b542a3)
 
-# Podcast hosting with an RSS feed, built by Claude Code on Elements
+# Build your own podcast hosting app
 
-> Episodeloom is a full-stack app built with Claude Code on Elements.
+This repo is a finished podcast hosting app, built by Claude Code on Elements. One command runs your own copy. Use the app as it is, or ask Claude Code for the changes you want.
 
-Shows with cover art, episodes with audio and markdown notes, an RSS feed for podcast apps, public player pages, and live download counts.
-
-Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f402-15b7-7df5-9113-ec79d4c3f787) has the prompt that built this app.
+Shows with cover art, episodes with audio and markdown notes, an RSS feed for podcast apps, public player pages, and live download counts. The [demo page](https://elements.dev/demos/01a0f402-15b7-7df5-9113-ec79d4c3f787) has the prompt that built this app. The source is MIT licensed.
 
 ## Run it on your machine
 
